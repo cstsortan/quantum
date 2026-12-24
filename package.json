@@ -1,0 +1,24 @@
+{
+  "name": "quantum",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "core": "(cd core && cargo build --release) && cp core/target/wasm32-unknown-unknown/release/statevector.wasm src/statevector.wasm",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@webgpu/types": "^0.1.74",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "@fontsource-variable/saira": "^5.3.1"
+  }
+}
