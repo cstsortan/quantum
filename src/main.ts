@@ -146,7 +146,10 @@ function tick() {
   say(demo.caption?.(step) ?? '');
   if (shown && demo.at) shown.head(demo.at(), busy ? demo.at() : -1);
   const c = panel.querySelector<HTMLCanvasElement>('.curve'), page = c && demo.page(step);
-  if (c && page?.curve) curve(c, page.curve);
+  if (!c || !page?.curve) return;
+  curve(c, page.curve);
+  const title = panel.querySelector('.story h2')!; // past the best moment the story changes while the rounds go on
+  if (title.textContent !== page.title) { title.textContent = page.title; title.nextElementSibling!.textContent = page.text; }
 }
 function tell() {
   document.body.toggleAttribute('data-busy', busy);
@@ -237,7 +240,7 @@ function setCircuit(c: Circuit, col: number) {
   void stage.do(async (job) => {
     run = new Run(machine, circuit);
     await run.to(Math.min(col, run.length)); await stage.show();
-    await stage.play(run, run.length, job, 620, () => editor.head(run.at, run.at < run.length && !job.stop ? run.at : -1));
+    await stage.play(run, run.length, job, 620, () => { editor.head(run.at, run.at < run.length && !job.stop ? run.at : -1); told(); });
     editor.head(run.at); told();
   });
 }
@@ -255,7 +258,7 @@ async function tool(name: string) {
     if (name === 'start') { run.again(); await stage.show(); }
     if (name === 'less') { await run.to(Math.max(0, run.at - 1)); await stage.show(); }
     if (name === 'more' && run.at < run.length) await stage.play(run, run.at + 1, job, 800, () => editor.head(run.at, run.at));
-    if (name === 'play') { if (run.at >= run.length) { run.again(); await stage.show(); } await stage.play(run, run.length, job, 800, () => editor.head(run.at, run.at < run.length ? run.at : -1)); }
+    if (name === 'play') { if (run.at >= run.length) { run.again(); await stage.show(); } await stage.play(run, run.length, job, 800, () => { editor.head(run.at, run.at < run.length ? run.at : -1); told(); }); }
     editor.head(run.at); told();
   });
 }

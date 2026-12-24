@@ -226,7 +226,8 @@ export class Grover implements Demo {
       const v = this.stage.view!; // the marked answer is in the list as soon as it is large enough to see
       let p = this.expect(this.rounds);
       for (let i = 0; i < v.count; i++) if (v.index[3 * i] === this.mark) p = v.value[3 * i + 1] ** 2 + v.value[3 * i + 2] ** 2;
-      if (k % 6 === 0) this.points.push([this.rounds, p]);
+      if (k % 6) this.points.pop(); // a point for every sixth picture, and the newest always at the end
+      this.points.push([this.rounds, p]);
       this.each();
       await frame();
     }
