@@ -97,11 +97,11 @@ test('teleportation delivers any state, and shots with a measurement in the midd
   for (const l of ['00', '01', '10', '11']) close(counts.get(l)! / 8000, 0.25, 0.03, l);
 });
 test('Grover finds the marked item with the chance theory gives', async () => {
-  for (const [n, rounds] of [[4, 3], [10, 25]]) {
+  for (const [n, rounds] of [[4, 3], [7, 8], [10, 25], [14, 100]]) {
     const mark = pick(2 ** n), one: Gate = { kind: 'FLIP', col: 0, wire: 0, controls: [], size: n, number: mark }, two: Gate = { kind: 'MIRROR', col: 1, wire: 0, controls: [], size: n };
     machine.start(n); for (let w = 0; w < n; w++) machine.apply(work({ kind: 'H', col: 0, wire: w, controls: [] }, n));
     const turn = Math.asin(2 ** (-n / 2));
-    for (let k = 1; k <= rounds; k++) { machine.apply([...work(one, n), ...work(two, n)]); close(chances(n)[mark], Math.sin((2 * k + 1) * turn) ** 2, 1e-4); }
+    for (let k = 1; k <= rounds; k++) { machine.apply([...work(one, n), ...work(two, n)]); close(chances(n)[mark], Math.sin((2 * k + 1) * turn) ** 2, 2e-5); }
     assert.ok(chances(n)[mark] > 0.95);
   }
 });

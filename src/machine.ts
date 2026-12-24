@@ -6,7 +6,10 @@ import { bitOf, wiresOf, work, type Gate, type Op, type Work } from './gates.ts'
 import { FEWEST, type Gpu } from './gpu.ts';
 
 /** What there is to draw. `index` and `value` hold triples: index, real, imaginary. */
-export interface View { n: number; count: number; index: Uint32Array; value: Float32Array; pixels: Uint8ClampedArray<ArrayBuffer> | null }
+export interface View { n: number; count: number; index: Uint32Array; value: Float32Array; pixels: Uint8ClampedArray<ArrayBuffer> | null; lens?: Lens }
+/** The amplitudes round one answer, `SIDE` rows of `SIDE`, for the magnifying glass. NaN beyond the edge. */
+export interface Lens { k: number; value: Float32Array }
+export const SIDE = 7;
 /** Up to this many qubits every amplitude is a bubble of its own. Above it, only the large ones. */
 export const BUBBLES = 10;
 export const NOW = 0, BEFORE = 1, SPARE = 2;
@@ -28,6 +31,8 @@ export class Machine {
   n = 1;
   cpu: Cpu;
   gpu: Gpu | null;
+  /** The answer to magnify, and how many answers there are in a row of the window. */
+  lens: { k: number; cols: number } | null = null;
   /** Where the state is, and whether slot 0 of the processor has a fresh copy. */
   private onGpu = false; private fresh = true;
   constructor(cpu: Cpu, gpu: Gpu | null) { this.cpu = cpu; this.gpu = gpu; }
@@ -51,9 +56,19 @@ export class Machine {
     const { n } = this, size = 2 ** n, small = n <= BUBBLES;
     // A bubble is wider than its dot from about 12 times the average chance. At most 4096 can have more than 1/4096.
     const gain = 0.8 * Math.sqrt(size), least = small ? -1 : Math.max(12 / size, 1 / 4096);
-    if (this.onGpu) return { n, ...(await this.gpu!.see(gain, least)) };
-    const large = this.cpu.large(NOW, n, least);
-    return { n, ...large, pixels: small ? null : this.cpu.picture(NOW, n, gain).slice() };
+    const places = this.lens && this.lens.k < size ? this.around(this.lens.k, this.lens.cols, size) : null;
+    if (this.onGpu) {
+      const { near, ...view } = await this.gpu!.see(gain, least, places?.filter((k) => k >= 0) ?? []);
+      let i = 0;
+      return { n, ...view, ...(places && { lens: { k: this.lens!.k, value: Float32Array.from(places.flatMap((k) => (k < 0 ? [NaN, NaN] : [near[2 * i], near[2 * i++ + 1]]))) } }) };
+    }
+    const large = this.cpu.large(NOW, n, least), a = this.cpu.state(NOW, n), lens = places && { k: this.lens!.k, value: Float32Array.from(places.flatMap((k) => (k < 0 ? [NaN, NaN] : [a[2 * k], a[2 * k + 1]]))) };
+    return { n, ...large, ...(lens && { lens }), pixels: small ? null : this.cpu.picture(NOW, n, gain).slice() };
+  }
+
+  private around(k: number, cols: number, size: number): number[] {
+    const r = Math.floor(k / cols), c = k % cols, half = SIDE >> 1;
+    return Array.from({ length: SIDE * SIDE }, (_, i) => { const y = r + Math.floor(i / SIDE) - half, x = c + (i % SIDE) - half; return x < 0 || x >= cols || y < 0 || y * cols >= size ? -1 : y * cols + x; });
   }
 
   /** The chance that a wire reads 1. */

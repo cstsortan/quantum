@@ -71,7 +71,7 @@ fn hue(a: vec2f) -> u32 {
 
 /** The least number of qubits this engine takes. Below it, waking the graphics chip costs more than the work. */
 export const FEWEST = 18;
-const OP = 64, STRIDE = 256;
+const OP = 64, STRIDE = 256, NEAR = 64;
 
 interface Block { bits: number[]; ops: Op[] }
 /** Groups operations that move amplitudes along at most four bits together. */
@@ -132,7 +132,7 @@ export class Gpu {
       this.state = make(8 << n, STORAGE | COPY_SRC | COPY_DST);
       this.before = make(8 << n, COPY_SRC | COPY_DST);
       this.pixels = make(4 << n, STORAGE | COPY_SRC);
-      this.read = make((4 << n) + 16 + LIST * 12, MAP_READ | COPY_DST);
+      this.read = make((4 << n) + 16 + LIST * 12 + NEAR * 8, MAP_READ | COPY_DST);
       this.pull = make(8 << n, MAP_READ | COPY_DST);
     }
     const e = this.device.createCommandEncoder();
@@ -176,7 +176,7 @@ export class Gpu {
   }
 
   /** The picture of the state and its large amplitudes, as cpu.ts makes them. */
-  async see(gain: number, least: number) {
+  async see(gain: number, least: number, places: number[] = []) {
     const size = 4 << this.n, { device } = this, read = this.read, look = new ArrayBuffer(16);
     new Float32Array(look, 0, 2).set([gain, least]); new Uint32Array(look, 8, 1)[0] = LIST;
     device.queue.writeBuffer(this.lookAt, 0, look);
@@ -189,12 +189,14 @@ export class Gpu {
     pass.end();
     e.copyBufferToBuffer(this.pixels, 0, read, 0, size);
     e.copyBufferToBuffer(this.large, 0, read, size, 16 + LIST * 12);
+    const after = size + 16 + LIST * 12;
+    places.slice(0, NEAR).forEach((k, i) => e.copyBufferToBuffer(this.state, 8 * k, read, after + 8 * i, 8));
     device.queue.submit([e.finish()]);
     await read.mapAsync(GPUMapMode.READ);
-    const all = read.getMappedRange(), count = Math.min(LIST, new Uint32Array(all, size, 1)[0]);
+    const all = read.getMappedRange(), near = new Float32Array(all, after, 2 * Math.min(NEAR, places.length)).slice(), count = Math.min(LIST, new Uint32Array(all, size, 1)[0]);
     const pixels = new Uint8ClampedArray(all, 0, size).slice(), index = new Uint32Array(all, size + 4, count * 3).slice();
     read.unmap();
-    return { pixels, count, index, value: new Float32Array(index.buffer) };
+    return { pixels, count, near, index, value: new Float32Array(index.buffer) };
   }
   /** All amplitudes, copied into `to`. */
   async fetch(to: () => Float32Array) {

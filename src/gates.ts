@@ -43,6 +43,8 @@ function about(nx: number, ny: number, nz: number, turn: number, phase: number):
   return out;
 }
 const phase = (angle: number) => [cos(angle), sin(angle), 0, 0, 0, 0, 0, 0];
+/** H without its factor of one over root two. */
+const SUM = [1, 0, 1, 0, 1, 0, -1, 0];
 const HADAMARD = [SQRT1_2, 0, SQRT1_2, 0, SQRT1_2, 0, -SQRT1_2, 0], NOT = [0, 0, 1, 0, 1, 0, 0, 0], FLIPY = [0, 0, 0, -1, 0, 1, 0, 0];
 
 /** The 2 by 2 matrix of a gate with one target, to a power. */
@@ -81,8 +83,10 @@ export function work(g: Gate, n: number, power = 1): Work[] {
     case 'FLIP': return [{ mask: on | field, value: on | (g.number! << low), flip: 0, m: phase(PI * power) }];
     case 'MIRROR': { // every amplitude is reflected in the average of them all
       const all: Work[] = [];
-      for (let b = low; b < low + g.size!; b++) all.push({ mask: 1 << b, value: 0, flip: 1 << b, m: HADAMARD });
-      return [...all, { mask: 0, value: 0, flip: 0, m: phase(PI * power) }, { mask: field, value: 0, flip: 0, m: phase(-PI * power) }, ...all];
+      // The factors of all the H together are a power of two, which a 32-bit number holds exactly. One by
+      // one, their rounding would cost a tenth of a percent over the 804 rounds of a search in a million.
+      for (let b = low; b < low + g.size!; b++) all.push({ mask: 1 << b, value: 0, flip: 1 << b, m: SUM });
+      return [...all, { mask: 0, value: 0, flip: 0, m: phase(PI * power).map((x) => x * 2 ** -g.size!) }, { mask: field, value: 0, flip: 0, m: phase(-PI * power) }, ...all];
     }
     case 'TIMES': return power === 1 ? [{ times: g.number!, modulus: g.modulus!, width: g.size!, control: on }] : [];
     default: return [{ mask: on | t, value: on, flip: t, m: matrix(g.kind, g.angle ?? 0, power) }];
