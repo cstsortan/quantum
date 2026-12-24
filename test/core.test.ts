@@ -53,6 +53,19 @@ test('random circuits agree with the plain simulator', async () => {
     want.forEach(([re, im], i) => { close(got[2 * i], re, 3e-6, write(c)); close(got[2 * i + 1], im, 3e-6, write(c)); });
   }
 });
+test('qubits that are tied read alike, also when a step is shown little by little', async () => {
+  const seen = new Set<string>();
+  for (let k = 0; k < 60; k++) {
+    const r = new Run(machine, read('3_H.0.0_X.1.1.c0_X.2.2.c1_M.3.0_M.3.1_M.3.2')!);
+    await r.to(3); await r.open();
+    r.part(0.5); close(cpu.chance(0, 3, 0, 0), 1);
+    r.part(0); await r.to(4);
+    const got = [...r.seen.values()].map((s) => s.bit).join('');
+    assert.ok(got === '000' || got === '111', got); seen.add(got);
+    close(chances(3)[parseInt(got, 2)], 1);
+  }
+  assert.equal(seen.size, 2);
+});
 test('two halves of any gate make the gate', () => {
   for (let k = 0; k < 60; k++) {
     const c = random(4, 6), g = c.gates[5];

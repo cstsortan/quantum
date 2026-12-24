@@ -37,10 +37,11 @@ export function split(n: number, W: number, H: number): number {
 /** The upper wires choose the row, unless the split is given: then the upper wires run across. */
 const cell = (g: Grid, k: number, given: boolean) => (given ? [k >> Math.log2(g.rows), k & (g.rows - 1)] : [k & (g.cols - 1), k >> g.across]);
 
+/** Keeps a bubble inside the window. */
+const wall = (s: Spot, g: Grid) => { s.x = Math.min(g.x + g.w - s.r, Math.max(g.x + s.r, s.x)); s.y = Math.min(g.y + g.h - s.r, Math.max(g.y + s.r, s.y)); };
 /** Bubbles start at home and push each other and the walls until none overlap. There is always room. */
 function settle(spots: Spot[], g: Grid) {
   const few = spots.length <= 64, big = spots.filter((s) => s.r > (few ? 0.01 * g.full : 0.5 * Math.min(g.cw, g.ch))).sort((a, b) => b.r - a.r).slice(0, 220), gap = g.full * 0.03;
-  const wall = (s: Spot) => { s.x = Math.min(g.x + g.w - s.r, Math.max(g.x + s.r, s.x)); s.y = Math.min(g.y + g.h - s.r, Math.max(g.y + s.r, s.y)); };
   for (let round = 0; round < (few ? 160 : 40); round++) {
     let moved = 0;
     for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) {
@@ -52,7 +53,7 @@ function settle(spots: Spot[], g: Grid) {
       a.x -= ux * over * share; a.y -= uy * over * share; b.x += ux * over * (1 - share); b.y += uy * over * (1 - share);
       moved = Math.max(moved, over);
     }
-    big.forEach(wall);
+    for (const s of big) wall(s, g);
     if (moved < 0.3) break;
   }
 }
@@ -67,7 +68,7 @@ function hole(W: number, H: number): HTMLCanvasElement {
   c.width = w; c.height = h;
   x.fillRect(0, 0, w, h);
   x.globalCompositeOperation = 'destination-out';
-  x.beginPath(); x.roundRect(w * 0.1, h * 0.1, w * 0.8, h * 0.8, Math.min(w, h) * 0.4); x.fill();
+  x.beginPath(); x.roundRect(w * 0.06, h * 0.06, w * 0.88, h * 0.88, Math.min(w, h) * 0.4); x.fill();
   holes.set(key, c);
   return c;
 }
@@ -100,7 +101,7 @@ export function paint(x: CanvasRenderingContext2D, X: number, Y: number, W: numb
     spots.push({ k, re, im, p, r: g.full * Math.sqrt(p), x: g.x + (c + 0.5) * g.cw, y: g.y + (r + 0.5) * g.ch });
   }
   const homes = n <= 6 && look.labels !== false ? spots.map((s) => ({ k: s.k, x: s.x, y: s.y, r: s.r })) : [];
-  if (!given) settle(spots, g); // on a chart the place is the message
+  if (given) for (const s of spots) wall(s, g); else settle(spots, g); // on a chart the place is the message
   if (homes.length) { // the places, each with its name, unless a bubble carries it or lies over it
     x.textBaseline = 'alphabetic'; x.font = `500 ${13 * px}px ${FONT}`;
     const wide = x.measureText(name(0)).width, large = spots.filter((s) => s.r > 17 * px);
@@ -120,14 +121,10 @@ export function paint(x: CanvasRenderingContext2D, X: number, Y: number, W: numb
     x.beginPath(); x.arc(s.x, s.y, s.r, 0, 7); x.fill();
     if (s.r < (given ? 9 : 5) * px) continue;
     // The hand of the clock: straight up is phase 0, and it turns clockwise.
-    const turn = Math.atan2(s.im, s.re), named = s.r > 17 * px && name(s.k) !== '', reach = named ? [0.72, 0.96] : [0, 0.9];
+    const turn = Math.atan2(s.im, s.re), label = name(s.k), size = Math.min(s.r * 0.62, 46 * px, (s.r * 2.5) / label.length), named = s.r > 17 * px && label !== '' && size >= 12 * px, reach = named ? [0.72, 0.96] : [0, 0.9];
     x.strokeStyle = 'rgb(0 0 0 / 0.62)'; x.lineWidth = Math.max(1.4 * px, s.r * 0.055); x.lineCap = 'round';
     x.beginPath(); x.moveTo(s.x + Math.sin(turn) * s.r * reach[0], s.y - Math.cos(turn) * s.r * reach[0]); x.lineTo(s.x + Math.sin(turn) * s.r * reach[1], s.y - Math.cos(turn) * s.r * reach[1]); x.stroke();
     if (!named) continue;
-    const label = name(s.k);
-    if (!label) continue;
-    const size = Math.min(s.r * 0.62, 46 * px, (s.r * 2.5) / label.length);
-    if (size < 11 * px) continue;
     x.fillStyle = '#000'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
     x.font = `700 ${size}px ${FONT}`;
     const two = s.r > 34 * px;

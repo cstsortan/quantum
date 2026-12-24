@@ -29,7 +29,7 @@ export function how(engine: string) {
     <h3>Why twenty qubits</h3>
     <p>One more qubit doubles the list of amplitudes, and with it the memory and the work of every gate.</p>
     <table class="doubling"><tr><th>Qubits</th><th>Numbers</th><th>Memory</th></tr><tr><td>10</td><td>1,024</td><td>8 KB</td></tr><tr><td>20</td><td>1,048,576</td><td>8 MB</td></tr><tr><td>30</td><td>1 billion</td><td>8 GB</td></tr><tr><td>40</td><td>1 trillion</td><td>8 TB</td></tr><tr><td>50</td><td>1 quadrillion</td><td>8 million GB</td></tr></table>
-    <p>A phone could hold a few more than 20. But at 20 every gate still takes a blink, every amplitude has its own dot on the screen, and at 30 no phone has the memory. That wall is the reason to build real quantum computers: they do not store the list, they are it.</p>
+    <p>A phone could hold a few more than 20. But at 20 every gate still takes a blink, every amplitude has its own dot on the screen, and at 30 no phone gives an app that much memory. That wall is the reason to build real quantum computers: they do not store the list, they are it.</p>
     <h3>What does the work</h3>
     <p>Now running: <b>${engine}</b>. All amplitudes are pairs of 32-bit numbers. Up to 17 qubits, a small WebAssembly program with SIMD is quickest. From 18 on, the graphics chip takes over through WebGPU, if the browser has it. Every gate is the same operation in both: take two amplitudes, mix them by a small matrix. The two engines were checked against each other and against a slower 64-bit simulator.</p>
     <h3>What is real, and what is simplified</h3>

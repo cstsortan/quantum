@@ -278,7 +278,7 @@ export class Shor implements Demo {
     await this.run.to(0); await this.run.to(this.marks.end);
     this.reading = decode((await this.stage.machine.look()) >> this.puzzle.width, this.puzzle, this.guess);
   }
-  caption(i: number) { return i === 0 ? '' : i < 4 ? `Across: power 0 to ${2 ** this.puzzle.count - 1}. Down: remainder` : ''; }
+  caption(i: number) { return i === 0 ? '' : i < 4 ? 'Across: power. Down: remainder' : ''; }
   page(i: number): Page {
     const { N, guess: a, reading: r } = this, size = 2 ** this.puzzle.count, loop = [1], stages = (at: number) => ({ names: ['Count', 'Raise', 'Interfere', 'Look'], at });
     for (let x = a % N; x !== 1; x = (x * a) % N) loop.push(x);
@@ -357,7 +357,7 @@ export class Fill implements Demo {
     return ([
       { title: 'One qubit is two numbers', text: `One for the answer 0, one for the answer 1. Each number has a size and a phase, so it takes 8 bytes. Every qubit you add doubles them all.`, sliders: [['n', 'Qubits', this.n, 1, 20, 1, `${this.n}, ${memory}`]] },
       { title: 'Twenty qubits: a million', text: `${count(2 ** 20)} numbers in 8 MB, each one a dot in the window. Drag your finger over them: this device turns every phase again for each picture. Or run one gate and time it.`, choices: [{ act: 'time', label: this.took ? `Again: ${this.took < 1 ? this.took.toFixed(2) : this.took.toFixed(1)} ms` : 'Run a gate' }] },
-      { title: 'Why stop at twenty?', text: 'Here every gate is quick and every number still has its own dot. Then the doubling wins: 30 qubits need 8 GB, more than a phone has. 50 need 8 million GB. A real quantum computer stores none of it. It simply has 50 qubits.' },
+      { title: 'Why stop at twenty?', text: 'Here every gate is quick and every number still has its own dot. Then the doubling wins: 30 qubits need 8 GB, more than a phone gives an app. 50 need 8 million GB. A real quantum computer stores none of it. It simply has 50 qubits.' },
     ] as Page[])[i];
   }
   async act(name: string, v: number, _i: number, job: Job) {

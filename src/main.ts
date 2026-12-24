@@ -92,8 +92,8 @@ async function attract(job: Job) {
     return stage.show(false);
   };
   if (calm()) { await show(1, 40, 1); return; }
-  let start = await frame();
-  for (let t = 0.0; !job.stop; t = ((await frame()) - start) / 1000) {
+  let start = (await frame()) - 4600; // straight to the rings, the first thing anyone sees
+  for (let t = 4.6; !job.stop; t = ((await frame()) - start) / 1000) {
     if (document.hidden) continue;
     if (finger && (t % 26 < 9 || t % 26 > 15)) { start -= (((9 - (t % 26)) + 26) % 26) * 1000; t = (performance.now() - start) / 1000; } // a touch goes straight to the rings
     const c = t % 26, ease = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -106,7 +106,7 @@ function openDemo(id: string) {
   const d = demos.find((o) => o.id === id);
   if (!d) { home(); return; }
   track('demo', { demo: id });
-  view = 'demo'; demo = d; shown = null;
+  view = 'demo'; demo = d; step = 0; shown = null;
   frameFor(d.formal);
   if (d instanceof Fill) d.split = (n) => { const r = inner(); return split(n, r.w, r.h); };
   history.replaceState(null, '', `#${id}`);
@@ -119,8 +119,8 @@ function steady() {
   panel.style.setProperty('--tall', '0px');
   let most = 0;
   for (step = 0; step < d.steps; step++) { tell(); const s = panel.querySelector<HTMLElement>('.story')!, stages = panel.querySelector<HTMLElement>('.stages'); const p = d.page(step), later = 'tally' in p && !p.tally ? 84 : p.curve ? 24 : 0; most = Math.max(most, s.scrollHeight + later + (stages ? stages.offsetHeight + 10 : 0)); }
-  step = was;
-  panel.style.setProperty('--tall', `${Math.min(most, innerHeight * 0.46)}px`);
+  step = was; tell();
+  panel.style.setProperty('--tall', `${Math.min(most, innerHeight * (innerWidth > innerHeight ? 0.62 : 0.46))}px`);
 }
 function aim() {
   const k = view === 'demo' ? demo?.lens?.() ?? null : null, r = inner();
@@ -200,7 +200,7 @@ function build(c?: Circuit) {
   frameFor('Your circuit');
   keepCircuit();
   layBuild();
-  void stage.do(async () => { run = new Run(machine, circuit); await run.to(run.length); await stage.show(); told(); });
+  void stage.do(async () => { run = new Run(machine, circuit); await run.to(run.length); await stage.show(); editor.head(run.at); told(); });
 }
 const icon = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 function layBuild() {
@@ -368,6 +368,7 @@ async function start() {
   void gpu?.device.lost.then(lost);
   stage.failed = (e) => { if (machine.gpu) lost(); else console.error(e); };
   new ResizeObserver(() => { if (view === 'demo') aim(); if (view === 'home') void stage.do(attract); draw(); if (shown) shown.balls(stage.insight); tick(); }).observe($('window'));
+  addEventListener('resize', () => { if (view === 'demo') steady(); }); // a phone turned on its side
   await document.fonts.load('700 20px "Saira Variable"').catch(() => {});
   route();
   document.body.dataset.ready = machine.gpu ? 'WebGPU' : 'WebAssembly';

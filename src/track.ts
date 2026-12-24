@@ -33,7 +33,6 @@ const words = (g: Gate) => `${g.kind} on qubit ${g.wire + 1}${g.controls.length 
 
 export class Track {
   root: HTMLElement; size: Size; circuit: Circuit = { n: 1, gates: [] }; at = 0; live = -1;
-  /** Bits already read, by wire: their wires carry an ordinary bit from there on. */
   private strip!: HTMLCanvasElement; private insight: Insight | null = null;
   armed: Key | null = null;
   edit: null | { change(c: Circuit, col: number): void; seek(col: number): void; gate(g: Gate): void } = null;

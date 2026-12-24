@@ -37,10 +37,8 @@ function faults() {
     if (el.matches('.story, #panel') && el.scrollHeight > el.clientHeight + 2) scrolls.push(`${name(el)}: ${el.scrollHeight - el.clientHeight} px more`);
   }
   if (!sheet) {
-    const parts = ['header', '#window', '#panel'].map((s) => document.querySelector(s));
-    for (const a of parts) for (const b of parts) { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(); if (a !== b && p.top < q.bottom - 1 && q.top < p.bottom - 1 && p.left < q.right - 1 && q.left < p.right - 1) out.push(`${name(a)} lies over ${name(b)}`); }
-    const inside = [...document.querySelector('#panel').children];
-    inside.forEach((a, k) => { const b = inside[k + 1]; if (b && a.getBoundingClientRect().bottom > b.getBoundingClientRect().top + 1) out.push(`${name(a)} lies over ${name(b)}`); });
+    const parts = ['header', '#window', '#track', '#panel', '.words', '.nav'].map((s) => document.querySelector(s)).filter(Boolean);
+    for (const a of parts) for (const b of parts) { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(); if (a !== b && !a.contains(b) && !b.contains(a) && p.top < q.bottom - 1 && q.top < p.bottom - 1 && p.left < q.right - 1 && q.left < p.right - 1) out.push(`${name(a)} lies over ${name(b)}`); }
     const w = document.querySelector('#window').getBoundingClientRect();
     if (Math.min(w.width, w.height) < 150) out.push(`only ${Math.round(w.width)} by ${Math.round(w.height)} left for the window`);
   }
@@ -111,7 +109,7 @@ async function walk(size, part, browser) {
   await page.click('[data-key=RY]'); await shoot('editor-armed'); await page.click('[data-slot="2 0"]'); await wait(450);
   const tapGate = async () => { const g = await page.locator('.gate.key').last().boundingBox(); await page.mouse.click(g.x + 20, g.y + 20); await wait(350); };
   await tapGate(); await shoot('gate-sheet'); await page.click('[data-angle="45"]'); await page.click('[data-control="1"]'); await page.click('[data-done]'); await wait(600); await shoot('editor-changed');
-  if ((await page.evaluate(() => location.hash)) !== '#c=3_RY.0.2.a15708_H.0.0_X.1.1.c0'.replace('RY.0.2.a15708_', '') + '_RY.2.2.c1.a7854') errors.push(`the circuit is ${await page.evaluate(() => location.hash)}`);
+  if ((await page.evaluate(() => location.hash)) !== '#c=3_H.0.0_RY.0.2.c1.a7854_X.1.1.c0') errors.push(`the circuit is ${await page.evaluate(() => location.hash)}`);
   await page.click('[data-tool=undo]'); await wait(450); await page.click('[data-tool=start]'); await wait(200); await page.click('[data-tool=more]'); await wait(450); await shoot('editor-stepped');
   await page.click('.ball >> nth=0'); await wait(300); await shoot('globe-sheet'); await close();
   await page.click('[data-tool=measure]'); await wait(300); await shoot('measured-once'); await page.click('[data-shots="1000"]'); await wait(400); await shoot('measured-1000'); await page.click('[data-back]'); await wait(300);

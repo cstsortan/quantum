@@ -152,6 +152,7 @@ dialog input[type='range']::-webkit-slider-thumb { background: var(--ink); box-s
 dialog .doubling { width: 100%; border-collapse: collapse; margin-top: 10px; font-variant-numeric: tabular-nums; }
 .doubling td, .doubling th { padding: 6px 4px; text-align: right; border-top: 1px solid #e5dcc8; font-weight: 440; }
 .doubling th { font-weight: 640; border-top: 0; }
+.doubling { margin-bottom: 6px; }
 .doubling :first-child { text-align: left; }
 .globe { display: block; width: 220px; height: 220px; margin: 0 auto; border-radius: 26px; background: #000; }
 .legend { display: flex; align-items: center; gap: 18px; }
@@ -160,22 +161,48 @@ dialog .doubling { width: 100%; border-collapse: collapse; margin-top: 10px; fon
 .stack { display: grid; gap: 10px; margin-top: 14px; }
 .stack .plain { min-height: 48px; border-radius: 24px; background: #f3ede0; font-weight: 640; }
 
+@media (max-width: 374px) {
+  h1 { font-size: 19.5px; font-stretch: 88%; }
+  .demos b { font-size: 15.5px; font-stretch: 82%; }
+  .demos .key { padding: 7px 8px 8px 12px; }
+  .choices { column-gap: 6px; }
+  .keypad { column-gap: 4px; }
+  .choices button { padding: 0 10px; font-stretch: 94%; }
+}
+
 /* Wide: a phone on its side, a tablet, a desk */
 @media (orientation: landscape) and (min-width: 600px) {
   #device { grid-template: 'window head' auto 'window panel' minmax(0, 1fr) / minmax(0, 1fr) minmax(330px, 46%); column-gap: 16px; }
   #panel { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0 2px 4px; }
   #panel > * { flex: none; }
-  [data-view='build'] #panel { overflow: hidden; }
-  [data-view='build'] .track { flex: 1; height: auto; min-height: 0; }
-  [data-view='demo'] #panel { overflow: hidden; }
-  [data-view='demo'] .words { flex: 0 1 auto; height: auto; }
+  [data-view='build'] #panel, [data-view='demo'] #panel { overflow: hidden; }
+  [data-view='build'] #track { flex: 1 1 0; height: auto; min-height: 0; }
+  [data-view='demo'] #panel > .words { flex: 0 1 auto; }
   [data-view='home'] h1 { font-size: 27px; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
+  #device { grid-template-columns: minmax(0, 1fr) minmax(358px, 46%); }
   .tools button, .tools .main { min-height: 44px; }
+  #panel > .main { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 5px var(--skin); }
   .keypad { gap: 5px 5px; }
   #panel { gap: 8px; }
   .demos .key { min-height: 52px; }
+  .curve { height: 48px; }
+  .bars { row-gap: 3px; }
+  .bars .bar { height: 16px; }
+  /* The circuit moves under the window, and the buttons stay in their corner. */
+  [data-view='demo'] #device { grid-template: 'window head' auto 'window words' minmax(0, 1fr) 'window nav' auto / minmax(0, 1fr) minmax(358px, 46%); }
+  [data-view='demo'] #device:has(#track) { grid-template: 'window head' auto 'window words' minmax(0, 1fr) 'track words' auto 'track nav' auto / minmax(0, 1fr) minmax(358px, 46%); }
+  [data-view='demo'] #panel { display: contents; }
+  [data-view='demo'] #track { grid-area: track; }
+  [data-view='demo'] .words { grid-area: words; height: auto; }
+  [data-view='demo'] .nav { grid-area: nav; }
+}
+/* An iPhone 14 on its side, inside the browser: 340 px of height. */
+@media (orientation: landscape) and (max-height: 370px) {
+  .demos { gap: 8px; }
+  .demos .key { min-height: 44px; padding: 4px 11px; }
+  .demos span { display: none; }
 }
 @media (min-width: 900px) and (min-height: 600px) {
   #device { inset: 0; margin: auto; max-width: 1320px; max-height: 860px; padding: 28px 32px; grid-template-columns: minmax(0, 1fr) 470px; column-gap: 36px; row-gap: 18px; }

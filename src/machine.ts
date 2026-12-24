@@ -21,11 +21,9 @@ export function chance(): number {
   return (pool[used++] * 2 ** 21 + (pool[used++] >>> 11)) / 2 ** 53;
 }
 
-/** The part of a state where the qubits in `mask` read `value`, made whole again. */
-const keep = (mask: number, value: number, p: number, rest = 0): Op[] => [
-  { mask, value: value ^ mask, flip: 0, m: [rest, 0, 0, 0, 0, 0, 0, 0] },
-  { mask: 0, value: 0, flip: 0, m: [1 / Math.sqrt(p + (1 - p) * rest * rest), 0, 0, 0, 0, 0, 0, 0] },
-];
+const scale = (by: number, mask = 0, value = 0): Op => ({ mask, value, flip: 0, m: [by, 0, 0, 0, 0, 0, 0, 0] });
+/** The part of a state where the qubit `bit` reads `value`, made whole again. */
+const keep = (bit: number, value: number, p: number): Op[] => [scale(0, bit, value ^ bit), scale(1 / Math.sqrt(p))];
 
 export class Machine {
   n = 1;
@@ -55,7 +53,7 @@ export class Machine {
   async see(): Promise<View> {
     const { n } = this, size = 2 ** n, small = n <= BUBBLES;
     // A bubble is wider than its dot from about 12 times the average chance. At most 4096 can have more than 1/4096.
-    const gain = 0.8 * Math.sqrt(size), least = small ? -1 : Math.max(12 / size, 1 / 4096);
+    const gain = 0.9 * Math.sqrt(size), least = small ? -1 : Math.max(12 / size, 1 / 4096);
     const places = this.lens && this.lens.k < size ? this.around(this.lens.k, this.lens.cols, size) : null;
     if (this.onGpu) {
       const { near, ...view } = await this.gpu!.see(gain, least, places?.filter((k) => k >= 0) ?? []);
@@ -73,12 +71,11 @@ export class Machine {
 
   /** The chance that a wire reads 1. */
   async one(wire: number) { await this.settle(); const b = bitOf(wire, this.n); return this.cpu.chance(NOW, this.n, b, b); }
-  collapse(wire: number, bit: number, p: number, rest = 0) { const b = bitOf(wire, this.n); this.apply(keep(b, bit ? b : 0, p, rest)); }
+  collapse(wire: number, bit: number, p: number) { const b = bitOf(wire, this.n); this.apply(keep(b, bit ? b : 0, p)); }
   /** Looks at every qubit at once and leaves only what was seen. */
   async look(): Promise<number> {
     await this.settle();
     const [k] = this.cpu.sample(NOW, this.n, 1, chance), all = 2 ** this.n - 1, a = this.cpu.state(NOW, this.n), p = a[2 * k] ** 2 + a[2 * k + 1] ** 2;
-    // `keep` names one losing value; for a whole state the rest is everything else, so write it directly.
     const kept = [a[2 * k], a[2 * k + 1]];
     a.fill(0); a[2 * k] = kept[0] / Math.sqrt(p); a[2 * k + 1] = kept[1] / Math.sqrt(p);
     if (this.onGpu) this.gpu!.push(a);
@@ -121,7 +118,12 @@ export class Run {
     return now;
   }
   /** Gets ready to show the next column being applied little by little. */
-  async open() { for (const g of this.in(this.at)) if (g.kind === 'M') await this.draw(g); this.machine.save(); }
+  async open() {
+    this.machine.save();
+    // One after the other, each on what the ones before it left: entangled qubits have to agree.
+    for (const g of this.in(this.at)) if (g.kind === 'M') { const { bit, p } = await this.draw(g); this.machine.collapse(g.wire, bit, p); }
+    this.machine.load();
+  }
   /** After open(): the state with a part of the column applied. The caller ends with to(at + 1) after part(0). */
   part(power: number) {
     const m = this.machine, gates = this.in(this.at);
@@ -129,7 +131,11 @@ export class Run {
     if (power <= 0) return;
     if (gates.some((g) => g.kind === 'TIMES')) { this.blend(gates, power); return; }
     m.apply(this.works(gates, power));
-    for (const g of gates) if (g.kind === 'M') { const { bit, p } = this.seen.get(key(g))!; m.collapse(g.wire, bit, p, Math.cos((Math.PI / 2) * power)); }
+    // What was not read fades. `p` is the chance of all the readings of this column together.
+    const rest = Math.cos((Math.PI / 2) * power);
+    let mask = 0, value = 0, p = 1;
+    for (const g of gates) if (g.kind === 'M') { const r = this.seen.get(key(g))!, b = bitOf(g.wire, m.n); mask |= b; if (r.bit) value |= b; p *= r.p; }
+    if (mask) m.apply([scale(rest / Math.sqrt(p + (1 - p) * rest * rest)), scale(1 / rest, mask, value)]);
   }
   /** A multiplication has no simple half, so its picture is a mix of before and after, made whole. */
   private blend(gates: Gate[], power: number) {
@@ -138,7 +144,7 @@ export class Run {
     const b = cpu.state(BEFORE, n), a = cpu.state(NOW, n);
     let sum = 0;
     for (let k = 0; k < a.length; k++) { a[k] = b[k] + (a[k] - b[k]) * power; sum += a[k] * a[k]; }
-    this.machine.apply(keep(0, 0, sum).slice(1));
+    this.machine.apply([scale(1 / Math.sqrt(sum))]);
   }
 
   /** The wires whose reading a shot reports: those that are measured, or all of them. */
